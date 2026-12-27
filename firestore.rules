@@ -1,0 +1,320 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Primitive helpers ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email_verified == true && request.auth.token.email == 'skpantho.bd@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isParentProjectParticipant(projectId) {
+      let proj = get(/databases/$(database)/documents/projects/$(projectId)).data;
+      return isAdmin() || (isSignedIn() && proj.clientId == request.auth.uid);
+    }
+
+    function isParentInvoiceParticipant(invoiceId) {
+      let inv = get(/databases/$(database)/documents/invoices/$(invoiceId)).data;
+      return isAdmin() || (isSignedIn() && inv.clientId == request.auth.uid);
+    }
+
+    // ---- Validation blueprints ----
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'company', 'role', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (!('company' in data) || (data.company is string && data.company.size() <= 120))
+        && data.role in ['client', 'admin']
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['email', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'phone', 'billingAddress', 'updatedAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 40))
+        && (!('billingAddress' in data) || (data.billingAddress is string && data.billingAddress.size() <= 240))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPortfolioItem(data) {
+      return data.keys().hasAll(['title', 'client', 'category', 'year', 'summary', 'metric', 'imageUrl', 'featured', 'published', 'authorId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'client', 'category', 'year', 'summary', 'challenge', 'outcome', 'metric', 'imageUrl', 'deliverables', 'liveUrl', 'featured', 'published', 'authorId', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 100
+        && data.client is string && data.client.size() >= 2 && data.client.size() <= 80
+        && data.category in ['Brand Identity', 'Digital Marketing', 'Graphic Design', 'Web Design']
+        && data.year is string && data.year.size() >= 4 && data.year.size() <= 10
+        && data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 320
+        && (!('challenge' in data) || (data.challenge is string && data.challenge.size() <= 1200))
+        && (!('outcome' in data) || (data.outcome is string && data.outcome.size() <= 1200))
+        && data.metric is string && data.metric.size() >= 1 && data.metric.size() <= 80
+        && data.imageUrl is string && data.imageUrl.size() <= 1000
+        && (!('deliverables' in data) || (data.deliverables is list && data.deliverables.size() <= 8 && (data.deliverables.size() == 0 || data.deliverables[0] is string)))
+        && (!('liveUrl' in data) || (data.liveUrl is string && data.liveUrl.size() <= 400))
+        && data.featured is bool
+        && data.published is bool
+        && data.authorId is string && isValidId(data.authorId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['title', 'service', 'status', 'budget', 'budgetLabel', 'deadline', 'description', 'clientId', 'clientName', 'assignedLead', 'progress', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'service', 'status', 'budget', 'budgetLabel', 'deadline', 'description', 'referenceUrl', 'clientId', 'clientName', 'clientCompany', 'assignedLead', 'progress', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+        && data.service in ['Brand Identity', 'Digital Marketing', 'Graphic Design', 'Web Design', 'Full Retainer']
+        && data.status in ['Submitted', 'In Progress', 'In Review', 'Completed']
+        && data.budget is number && data.budget >= 0 && data.budget <= 10000000
+        && data.budgetLabel is string && data.budgetLabel.size() <= 40
+        && data.deadline is string && data.deadline.size() <= 32
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 2000
+        && (!('referenceUrl' in data) || (data.referenceUrl is string && data.referenceUrl.size() <= 400))
+        && data.clientId is string && isValidId(data.clientId)
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 100
+        && (!('clientCompany' in data) || (data.clientCompany is string && data.clientCompany.size() <= 120))
+        && data.assignedLead is string && data.assignedLead.size() <= 80
+        && data.progress is number && data.progress >= 0 && data.progress <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMilestone(data) {
+      return data.keys().hasAll(['title', 'dueDate', 'completed', 'order', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'dueDate', 'completed', 'order', 'updatedAt'])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && data.dueDate is string && data.dueDate.size() <= 32
+        && data.completed is bool
+        && data.order is number && data.order >= 0 && data.order <= 100
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data, projectId) {
+      return data.keys().hasAll(['projectId', 'senderId', 'senderName', 'senderRole', 'text', 'createdAt'])
+        && data.keys().hasOnly(['projectId', 'senderId', 'senderName', 'senderRole', 'text', 'attachmentName', 'attachmentUrl', 'attachmentType', 'attachmentSize', 'createdAt'])
+        && data.projectId is string && data.projectId == projectId && isValidId(data.projectId)
+        && data.senderId is string && data.senderId == request.auth.uid && isValidId(data.senderId)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100
+        && data.senderRole in ['client', 'admin']
+        && data.text is string && data.text.size() <= 2000
+        && (!('attachmentName' in data) || (data.attachmentName is string && data.attachmentName.size() <= 160))
+        && (!('attachmentUrl' in data) || (data.attachmentUrl is string && data.attachmentUrl.size() <= 1000))
+        && (!('attachmentType' in data) || (data.attachmentType is string && data.attachmentType.size() <= 100))
+        && (!('attachmentSize' in data) || (data.attachmentSize is number && data.attachmentSize >= 0 && data.attachmentSize <= 15728640))
+        && (data.text.size() > 0 || ('attachmentUrl' in data && data.attachmentUrl.size() > 0))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll(['invoiceNumber', 'projectId', 'projectTitle', 'clientId', 'clientName', 'status', 'issueDate', 'dueDate', 'subtotal', 'taxRate', 'taxAmount', 'total', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['invoiceNumber', 'projectId', 'projectTitle', 'clientId', 'clientName', 'clientCompany', 'status', 'issueDate', 'dueDate', 'subtotal', 'taxRate', 'taxAmount', 'total', 'notes', 'paymentMethod', 'paymentReference', 'paidAt', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.invoiceNumber is string && data.invoiceNumber.size() >= 3 && data.invoiceNumber.size() <= 32
+        && data.projectId is string && isValidId(data.projectId)
+        && data.projectTitle is string && data.projectTitle.size() >= 1 && data.projectTitle.size() <= 120
+        && data.clientId is string && isValidId(data.clientId)
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 100
+        && (!('clientCompany' in data) || (data.clientCompany is string && data.clientCompany.size() <= 120))
+        && data.status in ['Unpaid', 'Paid', 'Overdue']
+        && data.issueDate is string && data.issueDate.size() <= 32
+        && data.dueDate is string && data.dueDate.size() <= 32
+        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 10000000
+        && data.taxRate is number && data.taxRate >= 0 && data.taxRate <= 50
+        && data.taxAmount is number && data.taxAmount >= 0 && data.taxAmount <= 5000000
+        && data.total is number && data.total >= 0 && data.total <= 15000000
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+        && (!('paymentMethod' in data) || (data.paymentMethod is string && data.paymentMethod.size() <= 60))
+        && (!('paymentReference' in data) || (data.paymentReference is string && data.paymentReference.size() <= 120))
+        && (!('paidAt' in data) || data.paidAt is timestamp)
+        && data.createdBy is string && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLineItem(data) {
+      return data.keys().hasAll(['description', 'quantity', 'unitPrice', 'amount'])
+        && data.keys().hasOnly(['description', 'quantity', 'unitPrice', 'amount'])
+        && data.description is string && data.description.size() >= 2 && data.description.size() <= 200
+        && data.quantity is number && data.quantity > 0 && data.quantity <= 10000
+        && data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 1000000
+        && data.amount is number && data.amount >= 0 && data.amount <= 10000000;
+    }
+
+    // ---- Admins lookup ----
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list, write: if false;
+    }
+
+    // ---- Users (public-safe profile) ----
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().role == (isAdmin() ? incoming().role : 'client')
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidUserProfile(incoming(), userId) && (
+        (isAdmin() && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time) ||
+        (isOwner(userId)
+          && incoming().role == existing().role
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'company', 'photoURL', 'updatedAt']))
+      );
+      allow delete: if false;
+
+      // Isolated PII subcollection
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create, update: if isValidId(userId) && isValidId(docId)
+          && (isOwner(userId) || isAdmin())
+          && isValidUserPrivate(incoming())
+          && incoming().updatedAt == request.time;
+        allow delete: if false;
+      }
+    }
+
+    // ---- Portfolio CMS ----
+    match /portfolio/{itemId} {
+      allow get: if isValidId(itemId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isValidId(itemId) && isAdmin()
+        && isValidPortfolioItem(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(itemId) && isAdmin()
+        && isValidPortfolioItem(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // ---- Projects ----
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && (isAdmin() || (isSignedIn() && existing().clientId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.clientId == request.auth.uid);
+      allow create: if isValidId(projectId) && isSignedIn()
+        && isValidProject(incoming())
+        && (isAdmin() || (incoming().clientId == request.auth.uid && incoming().status == 'Submitted' && incoming().progress == 0))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId) && isSignedIn() && isValidProject(incoming()) && (
+        (isAdmin()
+          && incoming().clientId == existing().clientId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time) ||
+        (existing().clientId == request.auth.uid
+          && existing().status != 'Completed'
+          && incoming().clientId == existing().clientId
+          && incoming().status == existing().status
+          && incoming().progress == existing().progress
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['description', 'referenceUrl', 'deadline', 'updatedAt']))
+      );
+      allow delete: if isValidId(projectId) && isAdmin();
+
+      // Milestones subcollection
+      match /milestones/{milestoneId} {
+        allow get: if isValidId(projectId) && isValidId(milestoneId) && isParentProjectParticipant(projectId);
+        allow list: if isValidId(projectId) && isParentProjectParticipant(projectId);
+        allow create, update: if isValidId(projectId) && isValidId(milestoneId)
+          && isAdmin()
+          && isValidMilestone(incoming())
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(projectId) && isValidId(milestoneId) && isAdmin();
+      }
+
+      // Real-time chat messages subcollection
+      match /messages/{messageId} {
+        allow get: if isValidId(projectId) && isValidId(messageId) && isParentProjectParticipant(projectId);
+        allow list: if isValidId(projectId) && isParentProjectParticipant(projectId);
+        allow create: if isValidId(projectId) && isValidId(messageId)
+          && isSignedIn()
+          && isValidMessage(incoming(), projectId)
+          && isParentProjectParticipant(projectId)
+          && incoming().senderRole == (isAdmin() ? 'admin' : 'client')
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // ---- Invoices ----
+    match /invoices/{invoiceId} {
+      allow get: if isValidId(invoiceId) && (isAdmin() || (isSignedIn() && existing().clientId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.clientId == request.auth.uid);
+      allow create: if isValidId(invoiceId) && isAdmin()
+        && isValidInvoice(incoming())
+        && exists(/databases/$(database)/documents/projects/$(incoming().projectId))
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(invoiceId) && isSignedIn() && isValidInvoice(incoming()) && (
+        (isAdmin()
+          && incoming().createdBy == existing().createdBy
+          && incoming().clientId == existing().clientId
+          && incoming().projectId == existing().projectId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time) ||
+        (existing().clientId == request.auth.uid
+          && existing().status != 'Paid'
+          && incoming().status == 'Paid'
+          && incoming().total == existing().total
+          && incoming().subtotal == existing().subtotal
+          && incoming().clientId == existing().clientId
+          && incoming().projectId == existing().projectId
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().paidAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentMethod', 'paymentReference', 'paidAt', 'updatedAt']))
+      );
+      allow delete: if isValidId(invoiceId) && isAdmin();
+
+      match /items/{itemId} {
+        allow get: if isValidId(invoiceId) && isValidId(itemId) && isParentInvoiceParticipant(invoiceId);
+        allow list: if isValidId(invoiceId) && isParentInvoiceParticipant(invoiceId);
+        allow create, update: if isValidId(invoiceId) && isValidId(itemId) && isAdmin() && isValidLineItem(incoming());
+        allow delete: if isValidId(invoiceId) && isValidId(itemId) && isAdmin();
+      }
+    }
+  }
+}

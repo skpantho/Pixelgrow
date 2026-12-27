@@ -1,0 +1,6 @@
+{
+  "name": "PixelGrow Digital Agency",
+  "description": "Digital marketing and graphic design agency website with a CMS-powered portfolio, secure client portal, real-time project chat with file sharing, project tracking dashboard, and invoice payments.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

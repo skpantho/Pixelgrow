@@ -1,0 +1,187 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Account profile stored per authenticated client or agency admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "company": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["client", "admin"] },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document for user email, phone, and billing address.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "billingAddress": { "type": "string", "maxLength": 240 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "updatedAt"]
+    },
+    "PortfolioItem": {
+      "title": "PortfolioItem",
+      "description": "CMS-managed case study displayed on the public PixelGrow website.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "client": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "category": { "type": "string", "enum": ["Brand Identity", "Digital Marketing", "Graphic Design", "Web Design"] },
+        "year": { "type": "string", "maxLength": 10 },
+        "summary": { "type": "string", "minLength": 10, "maxLength": 320 },
+        "challenge": { "type": "string", "maxLength": 1200 },
+        "outcome": { "type": "string", "maxLength": 1200 },
+        "metric": { "type": "string", "maxLength": 80 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "deliverables": { "type": "array", "description": "Up to 8 deliverable strings." },
+        "liveUrl": { "type": "string", "maxLength": 400 },
+        "featured": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "authorId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "client", "category", "year", "summary", "metric", "imageUrl", "featured", "published", "authorId", "createdAt", "updatedAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Client project record tracked inside the secure portal.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "service": { "type": "string", "enum": ["Brand Identity", "Digital Marketing", "Graphic Design", "Web Design", "Full Retainer"] },
+        "status": { "type": "string", "enum": ["Submitted", "In Progress", "In Review", "Completed"] },
+        "budget": { "type": "number" },
+        "budgetLabel": { "type": "string", "maxLength": 40 },
+        "deadline": { "type": "string", "maxLength": 32 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "referenceUrl": { "type": "string", "maxLength": 400 },
+        "clientId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientName": { "type": "string", "maxLength": 100 },
+        "clientCompany": { "type": "string", "maxLength": 120 },
+        "assignedLead": { "type": "string", "maxLength": 80 },
+        "progress": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "service", "status", "budget", "budgetLabel", "deadline", "description", "clientId", "clientName", "assignedLead", "progress", "createdAt", "updatedAt"]
+    },
+    "ProjectMilestone": {
+      "title": "ProjectMilestone",
+      "description": "Individual milestone inside a project subcollection.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "dueDate": { "type": "string", "maxLength": 32 },
+        "completed": { "type": "boolean" },
+        "order": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "dueDate", "completed", "order", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Real-time message or file attachment scoped to a project channel.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "maxLength": 128 },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 100 },
+        "senderRole": { "type": "string", "enum": ["client", "admin"] },
+        "text": { "type": "string", "maxLength": 2000 },
+        "attachmentName": { "type": "string", "maxLength": 160 },
+        "attachmentUrl": { "type": "string", "maxLength": 1000 },
+        "attachmentType": { "type": "string", "maxLength": 100 },
+        "attachmentSize": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "senderId", "senderName", "senderRole", "text", "createdAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Client invoice with status, due date, and payment confirmation details.",
+      "type": "object",
+      "properties": {
+        "invoiceNumber": { "type": "string", "maxLength": 32 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "projectTitle": { "type": "string", "maxLength": 120 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "clientName": { "type": "string", "maxLength": 100 },
+        "clientCompany": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["Unpaid", "Paid", "Overdue"] },
+        "issueDate": { "type": "string", "maxLength": 32 },
+        "dueDate": { "type": "string", "maxLength": 32 },
+        "subtotal": { "type": "number" },
+        "taxRate": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "total": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "paymentMethod": { "type": "string", "maxLength": 60 },
+        "paymentReference": { "type": "string", "maxLength": 120 },
+        "paidAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["invoiceNumber", "projectId", "projectTitle", "clientId", "clientName", "status", "issueDate", "dueDate", "subtotal", "taxRate", "taxAmount", "total", "createdBy", "createdAt", "updatedAt"]
+    },
+    "InvoiceLineItem": {
+      "title": "InvoiceLineItem",
+      "description": "Line item subcollection document under an invoice.",
+      "type": "object",
+      "properties": {
+        "description": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "quantity": { "type": "number" },
+        "unitPrice": { "type": "number" },
+        "amount": { "type": "number" }
+      },
+      "required": ["description", "quantity", "unitPrice", "amount"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Trusted admin role lookup collection."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Public-safe account profile for clients and agency staff."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "UserPrivateInfo" },
+      "description": "Isolated PII document (email, phone, billing address)."
+    },
+    "/portfolio/{itemId}": {
+      "schema": { "$ref": "PortfolioItem" },
+      "description": "Publicly readable published case studies; admin-only writes."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "Project" },
+      "description": "Client projects accessible by owning client or agency admin."
+    },
+    "/projects/{projectId}/milestones/{milestoneId}": {
+      "schema": { "$ref": "ProjectMilestone" },
+      "description": "Project milestone subcollection inheriting parent project access."
+    },
+    "/projects/{projectId}/messages/{messageId}": {
+      "schema": { "$ref": "ChatMessage" },
+      "description": "Real-time chat messages and file attachments for a project."
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "$ref": "Invoice" },
+      "description": "Invoices visible strictly to owning client or agency admin."
+    },
+    "/invoices/{invoiceId}/items/{itemId}": {
+      "schema": { "$ref": "InvoiceLineItem" },
+      "description": "Itemized invoice line items."
+    }
+  }
+}
