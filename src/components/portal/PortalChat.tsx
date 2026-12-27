@@ -59,7 +59,7 @@ export const PortalChat: React.FC<PortalChatProps> = ({
   }, [projects, selectedProjectId, onSelectProject]);
 
   useEffect(() => {
-    if (!user || !activeProject) {
+    if (!user || !activeProject || !db) {
       setMessages([]);
       return;
     }

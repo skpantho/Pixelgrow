@@ -31,6 +31,14 @@ export async function fetchPublishedPortfolio(): Promise<{
   items: PortfolioItem[];
   source: 'firestore' | 'default';
 }> {
+  const defaultItems: PortfolioItem[] = DEFAULT_PORTFOLIO_ITEMS.map((item, idx) => ({
+    ...item,
+    id: `preset-${idx + 1}`,
+    authorId: 'agency',
+  }));
+  if (!db) {
+    return { source: 'default', items: defaultItems };
+  }
   try {
     const q = query(
       collection(db, 'portfolio'),
@@ -41,11 +49,7 @@ export async function fetchPublishedPortfolio(): Promise<{
     if (snap.empty) {
       return {
         source: 'default',
-        items: DEFAULT_PORTFOLIO_ITEMS.map((item, idx) => ({
-          ...item,
-          id: `preset-${idx + 1}`,
-          authorId: 'agency',
-        })),
+        items: defaultItems,
       };
     }
     const items = snap.docs.map((d) => ({

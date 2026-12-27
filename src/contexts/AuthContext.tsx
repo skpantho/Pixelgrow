@@ -158,21 +158,41 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (res.message) setFirestoreWarning(res.message);
     });
 
-    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
-      if (!active) return;
-      setUser(fbUser);
-      if (fbUser) {
-        const synced = await syncUserProfile(fbUser);
-        if (active) setProfile(synced);
-      } else {
-        setProfile(null);
-      }
+    if (!auth) {
+      setAuthReady(true);
+      return () => {
+        active = false;
+      };
+    }
+
+    let unsubscribe: (() => void) | undefined;
+    try {
+      unsubscribe = onAuthStateChanged(
+        auth,
+        async (fbUser) => {
+          if (!active) return;
+          setUser(fbUser);
+          if (fbUser) {
+            const synced = await syncUserProfile(fbUser);
+            if (active) setProfile(synced);
+          } else {
+            setProfile(null);
+          }
+          if (active) setAuthReady(true);
+        },
+        (err) => {
+          console.error('Auth listener error:', err);
+          if (active) setAuthReady(true);
+        }
+      );
+    } catch (err) {
+      console.error('Auth init listener failed:', err);
       if (active) setAuthReady(true);
-    });
+    }
 
     return () => {
       active = false;
-      unsubscribe();
+      unsubscribe?.();
     };
   }, []);
 

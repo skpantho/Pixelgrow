@@ -71,7 +71,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
 
   // Real-time Projects subscription
   useEffect(() => {
-    if (!authReady || !user) {
+    if (!authReady || !user || !db) {
       setProjects([]);
       setLoadingProjects(false);
       return;
@@ -113,7 +113,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
 
   // Real-time Invoices subscription
   useEffect(() => {
-    if (!authReady || !user) {
+    if (!authReady || !user || !db) {
       setInvoices([]);
       setLoadingInvoices(false);
       return;
@@ -204,19 +204,19 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
   }
 
   const sidebarContent = (
-    <div className="flex flex-col h-full">
-      <div className="h-16 px-5 border-b border-[#E4E4E0] flex items-center justify-between">
+    <div className="flex flex-col h-full bg-[#0C0C0E] text-[#F5F4F0]">
+      <div className="h-16 px-5 border-b border-white/10 flex items-center justify-between">
         <button
           type="button"
           onClick={onBackToSite}
-          className="font-display text-xl font-bold tracking-tight text-[#111113] whitespace-nowrap cursor-pointer"
+          className="font-display text-xl font-bold tracking-tight text-[#F5F4F0] whitespace-nowrap cursor-pointer"
         >
           PixelGrow
         </button>
         <button
           type="button"
           onClick={() => setMobileNavOpen(false)}
-          className="lg:hidden p-1.5 text-[#5A5A62] hover:text-[#111113] cursor-pointer"
+          className="lg:hidden p-1.5 text-[#A1A1AA] hover:text-white cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
@@ -233,10 +233,10 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
                 setActiveTab(item.id);
                 setMobileNavOpen(false);
               }}
-              className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+              className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-sm font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                 active
-                  ? 'bg-[#EFF6FF] text-[#1D4ED8]'
-                  : 'text-[#5A5A62] hover:text-[#111113] hover:bg-[#F1F1EE]'
+                  ? 'bg-[#2563EB] text-white'
+                  : 'text-[#A1A1AA] hover:text-white hover:bg-white/8'
               }`}
             >
               {item.icon}
@@ -246,19 +246,19 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
         })}
       </nav>
 
-      <div className="p-3 border-t border-[#E4E4E0] space-y-1">
+      <div className="p-3 border-t border-white/10 space-y-1">
         <div className="px-3 py-2 mb-1">
-          <p className="text-sm font-medium text-[#111113] truncate">
+          <p className="text-sm font-medium text-[#F5F4F0] truncate">
             {profile?.displayName || user.email}
           </p>
-          <p className="text-xs text-[#5A5A62] truncate">
+          <p className="text-xs text-[#A1A1AA] truncate">
             {isAdmin ? 'Agency Admin' : profile?.company || 'Client Account'}
           </p>
         </div>
         <button
           type="button"
           onClick={onBackToSite}
-          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-[#5A5A62] hover:text-[#111113] hover:bg-[#F1F1EE] rounded-lg transition-colors cursor-pointer"
+          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-[#A1A1AA] hover:text-white hover:bg-white/8 rounded-md transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           Public Website
@@ -268,7 +268,7 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
           onClick={() => {
             signOut().then(onBackToSite);
           }}
-          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-[#5A5A62] hover:text-[#B91C1C] hover:bg-[#FEF2F2] rounded-lg transition-colors cursor-pointer"
+          className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-[#A1A1AA] hover:text-[#FCA5A5] hover:bg-white/8 rounded-md transition-colors cursor-pointer"
         >
           <LogOut className="w-3.5 h-3.5" />
           Sign Out
@@ -280,17 +280,17 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
   const bannerMsg = syncError || firestoreWarning;
 
   return (
-    <div className="min-h-screen bg-[#F8F8F6] flex">
+    <div className="min-h-screen bg-[#F5F4F0] flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-[248px] shrink-0 bg-white border-r border-[#E4E4E0] sticky top-0 h-screen">
+      <aside className="hidden lg:block w-[248px] shrink-0 bg-[#0C0C0E] sticky top-0 h-screen">
         {sidebarContent}
       </aside>
 
       {/* Mobile Drawer */}
       {mobileNavOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
-          <div className="fixed inset-0 bg-black/40" onClick={() => setMobileNavOpen(false)} />
-          <aside className="relative w-[260px] max-w-[80vw] bg-white h-full border-r border-[#E4E4E0]">
+          <div className="fixed inset-0 bg-black/50" onClick={() => setMobileNavOpen(false)} />
+          <aside className="relative w-[260px] max-w-[80vw] bg-[#0C0C0E] h-full">
             {sidebarContent}
           </aside>
         </div>

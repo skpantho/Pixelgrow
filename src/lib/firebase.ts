@@ -1,8 +1,15 @@
-import { initializeApp, getApps, getApp } from 'firebase/app';
+import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { getAnalytics, isSupported } from 'firebase/analytics';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  setPersistence,
+  browserLocalPersistence,
+  inMemoryPersistence,
+  Auth,
+} from 'firebase/auth';
+import { getFirestore, doc, getDocFromServer, Firestore } from 'firebase/firestore';
+import { getStorage, FirebaseStorage } from 'firebase/storage';
 
 // Client configuration provided directly by project owner for pixelgrow-digital-agency.
 export const firebaseConfig = {
@@ -17,19 +24,49 @@ export const firebaseConfig = {
 
 export const ADMIN_EMAIL = 'skpantho.bd@gmail.com';
 
-const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+let initError: string | null = null;
+let appInstance: FirebaseApp | null = null;
+let authInstance: Auth | null = null;
+let dbInstance: Firestore | null = null;
+let storageInstance: FirebaseStorage | null = null;
 
-export const auth = getAuth(app);
-export const db = getFirestore(app);
-export const storage = getStorage(app);
+try {
+  appInstance = getApps().length ? getApp() : initializeApp(firebaseConfig);
+  authInstance = getAuth(appInstance);
+  dbInstance = getFirestore(appInstance);
+  storageInstance = getStorage(appInstance);
+
+  // Gracefully fall back to in-memory auth persistence inside restricted sandboxed iframes
+  if (typeof window !== 'undefined' && authInstance) {
+    setPersistence(authInstance, browserLocalPersistence).catch(() => {
+      if (authInstance) {
+        setPersistence(authInstance, inMemoryPersistence).catch(() => {
+          // Ignore persistence fallback errors
+        });
+      }
+    });
+  }
+} catch (err) {
+  initError = err instanceof Error ? err.message : 'Unable to initialize Firebase SDK.';
+  console.error('Firebase initialization error:', initError);
+}
+
+export const firebaseInitError = initError;
+export const auth = authInstance as Auth;
+export const db = dbInstance as Firestore;
+export const storage = storageInstance as FirebaseStorage;
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && appInstance) {
   isSupported()
     .then((supported) => {
-      if (supported) {
-        getAnalytics(app);
+      if (supported && appInstance) {
+        try {
+          getAnalytics(appInstance);
+        } catch {
+          // Analytics unavailable in current browser context
+        }
       }
     })
     .catch(() => {
@@ -71,13 +108,13 @@ export function handleFirestoreError(
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
+      userId: authInstance?.currentUser?.uid,
+      email: authInstance?.currentUser?.email,
+      emailVerified: authInstance?.currentUser?.emailVerified,
+      isAnonymous: authInstance?.currentUser?.isAnonymous,
+      tenantId: authInstance?.currentUser?.tenantId,
       providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
+        authInstance?.currentUser?.providerData?.map((provider) => ({
           providerId: provider.providerId,
           email: provider.email,
         })) || [],
@@ -100,21 +137,25 @@ export function isPermissionError(error: unknown): boolean {
 
 let connectionTested = false;
 export async function testConnection(): Promise<{ ok: boolean; message?: string }> {
+  if (initError || !dbInstance) {
+    return {
+      ok: false,
+      message: initError || 'Firebase services are temporarily unavailable.',
+    };
+  }
   if (connectionTested) return { ok: true };
   connectionTested = true;
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
+    await getDocFromServer(doc(dbInstance, 'test', 'connection'));
     return { ok: true };
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     if (msg.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
       return {
         ok: false,
         message: 'Unable to reach Firebase right now. Check your internet connection and project settings.',
       };
     }
-    // Permission denied on test/connection simply confirms Firestore is reachable and secured.
     return { ok: true };
   }
 }

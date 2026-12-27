@@ -74,7 +74,7 @@ export const PortalProjects: React.FC<PortalProjectsProps> = ({
   const activeProject = projects.find((p) => p.id === selectedProjectId) || null;
 
   useEffect(() => {
-    if (!activeProject) {
+    if (!activeProject || !db) {
       setMilestones([]);
       return;
     }

@@ -7,6 +7,7 @@ import {
   CreditCard,
   CheckCircle2,
   Loader2,
+  Download,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import {
@@ -212,19 +213,61 @@ export const PortalInvoices: React.FC<PortalInvoicesProps> = ({
           ))}
         </div>
 
-        {isAdmin && (
-          <button
-            type="button"
-            onClick={() => {
-              if (projects[0] && !selectedProjId) setSelectedProjId(projects[0].id);
-              setShowCreate(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            Create Invoice
-          </button>
-        )}
+        <div className="flex items-center gap-2.5">
+          {filtered.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                const esc = (v: unknown) => {
+                  const s = String(v ?? '');
+                  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+                  return `"${safe.replace(/"/g, '""')}"`;
+                };
+                const rows = [
+                  ['Invoice', 'Project', 'Client', 'Issue Date', 'Due Date', 'Status', 'Total'].join(','),
+                  ...filtered.map((inv) =>
+                    [
+                      inv.invoiceNumber,
+                      inv.projectTitle,
+                      inv.clientCompany || inv.clientName,
+                      inv.issueDate,
+                      inv.dueDate,
+                      inv.status,
+                      inv.total.toFixed(2),
+                    ]
+                      .map(esc)
+                      .join(',')
+                  ),
+                ];
+                const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `pixelgrow-invoices-${new Date().toISOString().split('T')[0]}.csv`;
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#111113] bg-white border border-[#E4E4E0] hover:bg-[#F8F8F6] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Export CSV
+            </button>
+          )}
+
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                if (projects[0] && !selectedProjId) setSelectedProjId(projects[0].id);
+                setShowCreate(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Create Invoice
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Invoices Table */}
